@@ -24,11 +24,10 @@ Dados e login no **Firebase (plano Spark, sem cartão)**; site publicado no **Gi
 2. **Build → Firestore Database → Criar base de dados** → modo produção → localização `europe-west1`.
 3. **Build → Authentication → Começar → Sign-in method → Google → Ativar** (escolher o email de suporte).
 4. **Authentication → Settings → Authorized domains → Adicionar domínio**: `SEU-USUARIO.github.io`.
-5. **Definições do projeto (⚙) → As suas apps → Web (`</>`)** → registar (sem Firebase Hosting). Guardar o objeto `firebaseConfig`.
+5. **Definições do projeto (⚙) → As suas apps → Web (`</>`)** → registar (sem Firebase Hosting) e pôr o `firebaseConfig` em `src/config/firebase.ts`.
 
 ### 2. Publicar as regras (no teu PC)
 ```bash
-# em .firebaserc trocar "seu-projeto-id" pelo ID do projeto
 npx firebase-tools login
 npm run deploy:rules        # regras + índice do Firestore
 ```
@@ -36,9 +35,7 @@ npm run deploy:rules        # regras + índice do Firestore
 ### 3. GitHub
 1. Criar o repositório (ex.: `karma`) e fazer push deste projeto para `main`.
 2. **Settings → Pages → Source: GitHub Actions**.
-3. **Settings → Secrets and variables → Actions → Variables → New repository variable**, uma por campo do `firebaseConfig`:
-   `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`,
-   `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID`.
+3. A configuração Web do Firebase está em `src/config/firebase.ts` (é pública por natureza; quem protege os dados são as regras).
 4. **Actions → Deploy (GitHub Pages) → Run workflow** (ou qualquer push em `main`).
    O site fica em `https://SEU-USUARIO.github.io/karma/`.
 
@@ -51,7 +48,6 @@ npm run deploy:rules        # regras + índice do Firestore
 ## Desenvolvimento
 ```bash
 npm install
-cp .env.example .env       # preencher com o firebaseConfig
 npm run dev                 # http://localhost:5173 (localhost já é domínio autorizado)
 npm test                    # datas de Lisboa e regras de pontuação
 npm run build
