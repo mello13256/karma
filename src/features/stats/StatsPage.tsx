@@ -1,5 +1,7 @@
 import { ArrowDownRight, ArrowUpRight } from 'lucide-react'
 import { Link } from 'react-router'
+import { addDays } from '@shared/dates'
+import { holtForecast } from '@shared/forecast'
 import { lastDays, monthOf, type DayTotals } from '@shared/stats'
 import { TooltipRow } from '@/components/charts/ChartTooltip'
 import { DivergingBars } from '@/components/charts/DivergingBars'
@@ -17,6 +19,33 @@ export function StatsPage() {
   const last30 = lastDays(days, today, 30)
   const last30Net = last30.reduce((sum, d) => sum + d.net, 0)
   const empty = !stats.firstDayKey
+
+  // Tendência e previsão: só a partir do primeiro dia com registos.
+  const observed = last30.filter((d) => stats.firstDayKey && d.dayKey >= stats.firstDayKey)
+  const { fitted, forecast } = holtForecast(
+    observed.map((d) => d.net),
+    FORECAST_DAYS,
+  )
+  const offset = last30.length - observed.length
+  const trend = [...last30.map((_, i) => (i < offset ? null : (fitted[i - offset] ?? null))), ...(empty ? [] : forecast)]
+  const forecastTotal = forecast.reduce((a, b) => a + b, 0)
+  const future = empty
+    ? []
+    : forecast.map((value, i) => {
+        const key = addDays(today, i + 1)
+        return {
+          key,
+          value: 0,
+          forecast: true,
+          label: formatDayMonth(key).replace('.', ''),
+          tooltip: (
+            <>
+              <p className="mb-1 font-medium text-zinc-200 first-letter:uppercase">{formatWeekday(key)}</p>
+              <TooltipRow label="Previsão" value={`≈ ${formatAverage(value)}`} swatch="#a1a1aa" />
+            </>
+          ),
+        }
+      })
 
   return (
     <div className="space-y-6">
@@ -47,14 +76,37 @@ export function StatsPage() {
           hint={`Saldo diário · total no período ${formatSigned(last30Net)}`}
         />
         <div className="px-3 pb-4 sm:px-5">
+          <ul className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 px-2 text-[11px] text-zinc-400" aria-label="Legenda">
+            <li className="flex items-center gap-1.5">
+              <span className="flex h-2.5 overflow-hidden rounded-[3px]">
+                <span className="w-1.5 bg-positive" />
+                <span className="w-1.5 bg-negative" />
+              </span>
+              Saldo diário
+            </li>
+            <li className="flex items-center gap-1.5">
+              <span className="h-0.5 w-4 rounded-full bg-zinc-400" />
+              Tendência e previsão ({FORECAST_DAYS} dias)
+            </li>
+            {!empty && (
+              <li className="tabular ml-auto text-zinc-500">
+                Próximos {FORECAST_DAYS} dias: ≈ {formatAverage(forecastTotal)}
+                {observed.length < 7 && ' · poucos dados, previsão pouco fiável'}
+              </li>
+            )}
+          </ul>
           <DivergingBars
-            ariaLabel="Saldo diário dos últimos 30 dias"
-            data={last30.map((d) => ({
-              key: d.dayKey,
-              value: d.net,
-              label: formatDayMonth(d.dayKey).replace('.', ''),
-              tooltip: <DayTooltip day={d} />,
-            }))}
+            ariaLabel="Saldo diário dos últimos 30 dias, com tendência e previsão para os próximos 7 dias"
+            trend={empty ? undefined : trend}
+            data={[
+              ...last30.map((d, i) => ({
+                key: d.dayKey,
+                value: d.net,
+                label: formatDayMonth(d.dayKey).replace('.', ''),
+                tooltip: <DayTooltip day={d} trend={i >= offset ? fitted[i - offset] : undefined} />,
+              })),
+              ...future,
+            ]}
           />
           <DataTable days={last30} />
         </div>
@@ -80,7 +132,9 @@ export function StatsPage() {
   )
 }
 
-function DayTooltip({ day }: { day: DayTotals }) {
+const FORECAST_DAYS = 7
+
+function DayTooltip({ day, trend }: { day: DayTotals; trend?: number }) {
   return (
     <>
       <p className="mb-1 font-medium text-zinc-200 first-letter:uppercase">{formatWeekday(day.dayKey)}</p>
@@ -94,6 +148,7 @@ function DayTooltip({ day }: { day: DayTotals }) {
           <TooltipRow label="Registos" value={day.count} />
         </>
       )}
+      {trend !== undefined && <TooltipRow label="Tendência" value={formatAverage(trend)} swatch="#a1a1aa" />}
     </>
   )
 }
