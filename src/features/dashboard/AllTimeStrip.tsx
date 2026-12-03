@@ -4,20 +4,20 @@ import { Link } from 'react-router'
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber'
 import { Card, CardHeader } from '@/components/ui/Card'
 import { Spinner } from '@/components/ui/Spinner'
-import { useGlobalStats } from '@/hooks/useGlobalStats'
+import { useDays } from '@/features/days/DaysProvider'
 import { cn, formatShortDay } from '@/lib/format'
 
 /** Totais históricos: soma dos agregados `days/*` (hoje incluído). */
 export function AllTimeStrip() {
-  const state = useGlobalStats()
-  const stats = state.status === 'ready' ? state.data : null
+  const { stats: all, loading, error } = useDays()
+  const stats = all.firstDayKey ? all : null
 
   return (
     <Card>
       <CardHeader
         title="Desde o início"
         hint={stats?.firstDayKey ? `Desde ${formatShortDay(stats.firstDayKey)}` : 'Sem registos ainda'}
-        action={state.status === 'loading' ? <Spinner /> : undefined}
+        action={loading ? <Spinner /> : undefined}
       />
       <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-b-2xl border-t border-line bg-line">
         <Cell label="Saldo histórico" value={stats?.net ?? 0} signed tone={toneOf(stats?.net ?? 0)} />
@@ -37,7 +37,7 @@ export function AllTimeStrip() {
           />
         </Link>
       </dl>
-      {state.status === 'error' && (
+      {error && (
         <p className="px-5 py-3 text-xs text-negative">Não foi possível carregar os totais.</p>
       )}
     </Card>

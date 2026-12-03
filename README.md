@@ -10,11 +10,12 @@ Dados e login no **Firebase (plano Spark, sem cartão)**; site publicado no **Gi
 | `events/{id}` | app (só criar) | kind, score (±1–10), category, description, author, createdAt (hora do servidor), dayKey |
 | `days/{AAAA-MM-DD}` | app, na mesma escrita do evento | positive, negative, net, count, positiveCount, negativeCount |
 | `invites/{email}` | só no Console | `name`: `"Meln"` ou `"Joel"` |
+| `corrections/{id}` | app (só criar), junto com o evento e o dia | eventId, action (`rescore`/`void`), previousScore, newScore, reason, autor |
 | `members/{uid}` | a própria conta, no 1.º login, a partir do convite | `name`, `email` |
 | `config/app` | só no Console | `subjectName`, `subjectShortName` |
 
 - Cada registo grava o acontecimento **e** soma ao dia numa única escrita atómica. As regras (`firestore.rules`) confirmam que o dia mudou exatamente o valor do acontecimento, que a data é a de hoje em Lisboa pela hora do servidor, e que o autor é quem está logado.
-- Nada pode ser editado nem apagado. Correções auditáveis chegam com a página Histórico.
+- Nada pode ser apagado. Uma correção (alterar pontuação ou anular) cria um documento em `corrections/` e ajusta, na mesma escrita, os campos derivados do acontecimento (`effectiveScore`, `voided`) e o dia original. O original nunca muda.
 - À meia-noite (Europe/Lisbon) a app passa para o dia novo, a zero. Os dias anteriores ficam em `days/*`.
 - Não há emails nem o nome da pessoa de referência no código (ficam no Firestore): o repositório pode ser público.
 
@@ -55,12 +56,12 @@ npm run build
 
 ## Estrutura
 ```
-shared/              Datas (Europe/Lisbon) e regras de pontuação
+shared/              Datas (Europe/Lisbon), regras de pontuação e cálculos estatísticos
 src/app/             App, rotas, shell (sidebar / navegação inferior)
-src/components/      Fundo ambiente, logótipo, UI reutilizável
+src/components/      Fundo ambiente, logótipo, UI reutilizável, gráficos (SVG próprio)
 src/data/            Acesso ao Firestore
 src/domain/          Tipos, categorias, schemas, resumos
-src/features/        auth, today, dashboard, placeholder
+src/features/        auth, today, days, dashboard, calendar, stats, history, negative
 tests/               Testes (node --test)
 .github/workflows/   Build e deploy no GitHub Pages
 firestore.rules      Segurança e validação dos totais

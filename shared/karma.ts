@@ -76,3 +76,23 @@ export function dayDeltaOf(score: number): DayDelta {
     negativeCount: score < 0 ? 1 : 0,
   }
 }
+
+export type CorrectionAction = 'rescore' | 'void'
+
+/**
+ * Quanto uma correção muda o agregado do dia (o que firestore.rules confere).
+ * `previous` é a pontuação em vigor; numa anulação o acontecimento deixa de contar.
+ */
+export function correctionDeltaOf(kind: KarmaKind, previous: number, action: CorrectionAction, newScore: number): DayDelta {
+  const next = action === 'void' ? 0 : newScore
+  const diff = next - previous
+  const removed = action === 'void' ? -1 : 0
+  return {
+    positive: kind === 'positive' ? diff : 0,
+    negative: kind === 'negative' ? diff : 0,
+    net: diff,
+    count: removed,
+    positiveCount: kind === 'positive' ? removed : 0,
+    negativeCount: kind === 'negative' ? removed : 0,
+  }
+}

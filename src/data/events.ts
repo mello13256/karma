@@ -2,6 +2,7 @@ import {
   collection,
   doc,
   increment,
+  limit,
   onSnapshot,
   orderBy,
   query,
@@ -51,6 +52,34 @@ export function subscribeDayEvents(
     q,
     { includeMetadataChanges: true },
     (snap) => onData(snap.docs.map(toEvent)),
+    onError,
+  )
+}
+
+/** Acontecimentos mais recentes (todas as datas). `hasMore` indica que pode haver mais antigos. */
+export function subscribeRecentEvents(
+  max: number,
+  onData: (events: KarmaEvent[], hasMore: boolean) => void,
+  onError: (error: Error) => void,
+): () => void {
+  const q = query(eventsCol, orderBy('createdAt', 'desc'), limit(max))
+  return onSnapshot(
+    q,
+    { includeMetadataChanges: true },
+    (snap) => onData(snap.docs.map(toEvent), snap.size >= max),
+    onError,
+  )
+}
+
+/** Todos os acontecimentos negativos (anulados incluídos; quem consome decide). */
+export function subscribeNegativeEvents(
+  onData: (events: KarmaEvent[]) => void,
+  onError: (error: Error) => void,
+): () => void {
+  // Um só filtro de igualdade: não precisa de índice composto.
+  return onSnapshot(
+    query(eventsCol, where('kind', '==', 'negative')),
+    (snap) => onData(snap.docs.map(toEvent).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())),
     onError,
   )
 }

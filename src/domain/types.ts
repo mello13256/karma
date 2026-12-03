@@ -1,5 +1,6 @@
 import type { DayKey } from '@shared/dates'
 import type { CategoryId, KarmaKind, MemberName } from '@shared/karma'
+import type { DayTotals } from '@shared/stats'
 
 /**
  * Acontecimento tal como vive no Firestore (coleção `events`). Nunca muda depois de criado.
@@ -25,26 +26,7 @@ export interface KarmaEvent {
 }
 
 /** Agregado diário (coleção `days`), escrito junto com cada acontecimento e validado pelas regras. */
-export interface DaySummary {
-  dayKey: DayKey
-  positive: number
-  /** Soma das pontuações negativas (valor ≤ 0). */
-  negative: number
-  net: number
-  count: number
-  positiveCount: number
-  negativeCount: number
-}
-
-/** Totais históricos (soma de todos os `days`). */
-export interface GlobalStats {
-  positive: number
-  negative: number
-  net: number
-  count: number
-  firstDayKey: DayKey | null
-  lastDayKey: DayKey | null
-}
+export type DaySummary = DayTotals
 
 /** Pessoa de referência, lida de `config/app` (fica fora do código público). */
 export interface Subject {

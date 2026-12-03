@@ -4,7 +4,10 @@ import { FullScreenSpinner } from '@/components/ui/Spinner'
 import { AuthProvider, useAuth } from '@/features/auth/AuthProvider'
 import { AccessCheckFailed, AccessDenied, LoginScreen } from '@/features/auth/LoginScreen'
 import { DashboardPage } from '@/features/dashboard/DashboardPage'
-import { ComingSoonPage } from '@/features/placeholder/ComingSoonPage'
+import { CalendarPage } from '@/features/calendar/CalendarPage'
+import { HistoryPage } from '@/features/history/HistoryPage'
+import { NegativePage } from '@/features/negative/NegativePage'
+import { StatsPage } from '@/features/stats/StatsPage'
 import { AppShell } from './AppShell'
 
 const router = createBrowserRouter([
@@ -12,22 +15,10 @@ const router = createBrowserRouter([
     element: <AppShell />,
     children: [
       { index: true, element: <DashboardPage /> },
-      {
-        path: 'calendario',
-        element: <ComingSoonPage title="Calendário" description="Histórico diário e consulta de acontecimentos." />,
-      },
-      {
-        path: 'estatisticas',
-        element: <ComingSoonPage title="Estatísticas" description="Gráficos, médias e tendências." />,
-      },
-      {
-        path: 'historico',
-        element: <ComingSoonPage title="Histórico" description="Lista completa de acontecimentos e correções." />,
-      },
-      {
-        path: 'negativo',
-        element: <ComingSoonPage title="Karma negativo" description="Contabilização histórica independente." />,
-      },
+      { path: 'calendario', element: <CalendarPage /> },
+      { path: 'estatisticas', element: <StatsPage /> },
+      { path: 'historico', element: <HistoryPage /> },
+      { path: 'negativo', element: <NegativePage /> },
       { path: '*', element: <Navigate to="/" replace /> },
     ],
   },

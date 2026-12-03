@@ -4,6 +4,7 @@ import { NavLink, Outlet, useLocation } from 'react-router'
 import { AmbientBackground } from '@/components/AmbientBackground'
 import { Logo } from '@/components/Logo'
 import { useAuth, useMember } from '@/features/auth/AuthProvider'
+import { DaysProvider } from '@/features/days/DaysProvider'
 import { TodayProvider, useToday } from '@/features/today/TodayProvider'
 import { cn } from '@/lib/format'
 import { NAV_ITEMS } from './navigation'
@@ -11,7 +12,9 @@ import { NAV_ITEMS } from './navigation'
 export function AppShell() {
   return (
     <TodayProvider>
-      <ShellLayout />
+      <DaysProvider>
+        <ShellLayout />
+      </DaysProvider>
     </TodayProvider>
   )
 }

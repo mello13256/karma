@@ -41,3 +41,10 @@ test('nomes de membro', () => {
   assert.ok(isMemberName('Meln'))
   assert.ok(!isMemberName('meln'))
 })
+
+test('delta de correções', async () => {
+  const { correctionDeltaOf } = await import('../shared/karma.ts')
+  assert.deepEqual(correctionDeltaOf('positive', 7, 'rescore', 3), { positive: -4, negative: 0, net: -4, count: 0, positiveCount: 0, negativeCount: 0 })
+  assert.deepEqual(correctionDeltaOf('negative', -5, 'void', 0), { positive: 0, negative: 5, net: 5, count: -1, positiveCount: 0, negativeCount: -1 })
+  assert.deepEqual(correctionDeltaOf('negative', -2, 'rescore', -6), { positive: 0, negative: -4, net: -4, count: 0, positiveCount: 0, negativeCount: 0 })
+})
