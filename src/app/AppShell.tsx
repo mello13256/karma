@@ -1,0 +1,172 @@
+import { motion } from 'framer-motion'
+import { LogOut } from 'lucide-react'
+import { NavLink, Outlet, useLocation } from 'react-router'
+import { AmbientBackground } from '@/components/AmbientBackground'
+import { Logo } from '@/components/Logo'
+import { useAuth, useMember } from '@/features/auth/AuthProvider'
+import { TodayProvider, useToday } from '@/features/today/TodayProvider'
+import { cn } from '@/lib/format'
+import { NAV_ITEMS } from './navigation'
+
+export function AppShell() {
+  return (
+    <TodayProvider>
+      <ShellLayout />
+    </TodayProvider>
+  )
+}
+
+function ShellLayout() {
+  const { mood } = useToday()
+  const location = useLocation()
+
+  return (
+    <>
+      <AmbientBackground mood={mood} />
+
+      <div className="relative z-10 mx-auto flex min-h-dvh max-w-7xl">
+        <Sidebar />
+
+        <main className="min-w-0 flex-1 px-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-28 sm:px-6 lg:px-10 lg:pt-10 lg:pb-12">
+          <MobileTopBar />
+          <motion.div
+            key={location.pathname}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.35 }}
+          >
+            <Outlet />
+          </motion.div>
+        </main>
+      </div>
+
+      <BottomNav />
+    </>
+  )
+}
+
+function Sidebar() {
+  const { subject } = useMember()
+  return (
+    <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-line px-4 py-8 lg:flex">
+      <div className="px-2">
+        <Logo subtitle={subject?.fullName} />
+      </div>
+
+      <nav className="mt-10 flex flex-col gap-0.5" aria-label="Secções">
+        {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
+          <NavLink
+            key={to}
+            to={to}
+            end={to === '/'}
+            className={({ isActive }) =>
+              cn(
+                'relative flex h-9 items-center gap-3 rounded-lg px-3 text-sm transition-colors',
+                isActive ? 'text-zinc-50' : 'text-zinc-500 hover:text-zinc-200',
+              )
+            }
+          >
+            {({ isActive }) => (
+              <>
+                {isActive && (
+                  <motion.span
+                    layoutId="sidebar-active"
+                    className="absolute inset-0 rounded-lg bg-white/[0.06] ring-1 ring-white/[0.06] ring-inset"
+                    transition={{ type: 'spring', stiffness: 400, damping: 36 }}
+                  />
+                )}
+                <Icon className="relative size-4" />
+                <span className="relative">{label}</span>
+              </>
+            )}
+          </NavLink>
+        ))}
+      </nav>
+
+      <div className="mt-auto">
+        <UserChip />
+      </div>
+    </aside>
+  )
+}
+
+function UserChip({ compact = false }: { compact?: boolean }) {
+  const { signOut } = useAuth()
+  const { user, member } = useMember()
+
+  return (
+    <div className={cn('flex items-center gap-3', !compact && 'rounded-xl border border-line bg-white/[0.02] p-2.5')}>
+      {user.photoURL ? (
+        <img src={user.photoURL} alt="" referrerPolicy="no-referrer" className="size-8 rounded-full ring-1 ring-white/10" />
+      ) : (
+        <span className="grid size-8 place-items-center rounded-full bg-white/10 text-xs font-semibold">{member[0]}</span>
+      )}
+      {!compact && (
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-medium text-zinc-100">{member}</p>
+          <p className="truncate text-[11px] text-zinc-500">{user.email}</p>
+        </div>
+      )}
+      <button
+        type="button"
+        onClick={signOut}
+        aria-label="Terminar sessão"
+        className="grid size-8 place-items-center rounded-lg text-zinc-500 transition-colors hover:bg-white/[0.06] hover:text-zinc-200"
+      >
+        <LogOut className="size-4" />
+      </button>
+    </div>
+  )
+}
+
+function MobileTopBar() {
+  const { subject } = useMember()
+  return (
+    <div className="mb-6 flex items-center justify-between lg:hidden">
+      <Logo subtitle={subject?.shortName} />
+      <UserChip compact />
+    </div>
+  )
+}
+
+function BottomNav() {
+  return (
+    <nav
+      aria-label="Secções"
+      className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-canvas/75 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden"
+    >
+      <ul className="mx-auto grid max-w-lg grid-cols-5">
+        {NAV_ITEMS.map(({ to, shortLabel, icon: Icon }) => (
+          <li key={to}>
+            <NavLink
+              to={to}
+              end={to === '/'}
+              className={({ isActive }) =>
+                cn(
+                  'flex h-16 flex-col items-center justify-center gap-1 text-[10px] transition-colors',
+                  isActive ? 'text-zinc-50' : 'text-zinc-500',
+                )
+              }
+            >
+              {({ isActive }) => (
+                <>
+                  <span className="relative grid h-7 w-12 place-items-center">
+                    {isActive && (
+                      <motion.span
+                        layoutId="bottom-active"
+                        className="absolute inset-0 rounded-full bg-white/[0.08]"
+                        transition={{ type: 'spring', stiffness: 400, damping: 36 }}
+                      />
+                    )}
+                    <Icon className="relative size-[18px]" />
+                  </span>
+                  {shortLabel}
+                </>
+              )}
+            </NavLink>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  )
+}

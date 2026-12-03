@@ -1,0 +1,127 @@
+import {
+  GoogleAuthProvider,
+  getRedirectResult,
+  onAuthStateChanged,
+  signInWithPopup,
+  signInWithRedirect,
+  signOut as firebaseSignOut,
+  type User,
+} from 'firebase/auth'
+import { doc, getDoc } from 'firebase/firestore'
+import { createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { isMemberName, type MemberName } from '@shared/karma'
+import type { Subject } from '@/domain/types'
+import { auth, db } from '@/lib/firebase'
+
+export type AuthState =
+  | { status: 'loading' }
+  | { status: 'signedOut' }
+  /** Conta Google válida, mas sem documento em members/{uid}. */
+  | { status: 'denied'; user: User }
+  /** Não foi possível confirmar o acesso (sem rede na primeira entrada, Firestore em baixo…). */
+  | { status: 'error'; user: User }
+  | { status: 'ready'; user: User; member: MemberName; subject: Subject | null }
+
+interface AuthContextValue {
+  state: AuthState
+  signIn: () => Promise<void>
+  signOut: () => Promise<void>
+  retry: () => void
+  error: string | null
+}
+
+const AuthContext = createContext<AuthContextValue | null>(null)
+
+const provider = new GoogleAuthProvider()
+provider.setCustomParameters({ prompt: 'select_account' })
+
+const POPUP_FALLBACK_CODES = new Set([
+  'auth/popup-blocked',
+  'auth/operation-not-supported-in-this-environment',
+  'auth/web-storage-unsupported',
+])
+
+function describeAuthError(code: string): string | null {
+  if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return null
+  if (code === 'auth/network-request-failed') return 'Sem ligação. Tenta outra vez quando houver rede.'
+  if (code === 'auth/unauthorized-domain') return 'Este domínio não está autorizado no Firebase Authentication.'
+  return 'Não foi possível entrar. Tenta novamente.'
+}
+
+function parseSubject(data: Record<string, unknown> | undefined): Subject | null {
+  const fullName = typeof data?.subjectName === 'string' ? data.subjectName.trim() : ''
+  if (!fullName) return null
+  const shortName = typeof data?.subjectShortName === 'string' && data.subjectShortName.trim()
+    ? data.subjectShortName.trim()
+    : (fullName.split(/\s+/)[0] ?? fullName)
+  return { fullName, shortName }
+}
+
+/** Confirma o acesso pelo documento members/{uid} e carrega a configuração partilhada. */
+async function resolveMember(user: User): Promise<AuthState> {
+  try {
+    const memberSnap = await getDoc(doc(db, 'members', user.uid))
+    const name = memberSnap.data()?.name
+    if (!memberSnap.exists() || !isMemberName(name)) return { status: 'denied', user }
+
+    const configSnap = await getDoc(doc(db, 'config', 'app')).catch(() => null)
+    return { status: 'ready', user, member: name, subject: parseSubject(configSnap?.data()) }
+  } catch {
+    return { status: 'error', user }
+  }
+}
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [state, setState] = useState<AuthState>({ status: 'loading' })
+  const [error, setError] = useState<string | null>(null)
+  const [attempt, setAttempt] = useState(0)
+
+  useEffect(() => {
+    getRedirectResult(auth).catch((e: { code?: string }) => setError(describeAuthError(e.code ?? '')))
+  }, [])
+
+  useEffect(() => {
+    let current = true
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      if (!user) return setState({ status: 'signedOut' })
+      setState({ status: 'loading' })
+      resolveMember(user).then((next) => {
+        if (current && auth.currentUser?.uid === user.uid) setState(next)
+      })
+    })
+    return () => {
+      current = false
+      unsubscribe()
+    }
+  }, [attempt])
+
+  const signIn = useCallback(async () => {
+    setError(null)
+    try {
+      await signInWithPopup(auth, provider)
+    } catch (e) {
+      const code = (e as { code?: string }).code ?? ''
+      if (POPUP_FALLBACK_CODES.has(code)) return signInWithRedirect(auth, provider)
+      setError(describeAuthError(code))
+    }
+  }, [])
+
+  const signOut = useCallback(() => firebaseSignOut(auth), [])
+  const retry = useCallback(() => setAttempt((n) => n + 1), [])
+
+  const value = useMemo(() => ({ state, signIn, signOut, retry, error }), [state, signIn, signOut, retry, error])
+  return <AuthContext value={value}>{children}</AuthContext>
+}
+
+export function useAuth(): AuthContextValue {
+  const ctx = use(AuthContext)
+  if (!ctx) throw new Error('useAuth fora de <AuthProvider>')
+  return ctx
+}
+
+/** Só para componentes dentro da área autenticada. */
+export function useMember(): { user: User; member: MemberName; subject: Subject | null } {
+  const { state } = useAuth()
+  if (state.status !== 'ready') throw new Error('useMember sem sessão ativa')
+  return { user: state.user, member: state.member, subject: state.subject }
+}
