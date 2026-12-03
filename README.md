@@ -9,13 +9,14 @@ Dados e login no **Firebase (plano Spark, sem cartão)**; site publicado no **Gi
 |---|---|---|
 | `events/{id}` | app (só criar) | kind, score (±1–10), category, description, author, createdAt (hora do servidor), dayKey |
 | `days/{AAAA-MM-DD}` | app, na mesma escrita do evento | positive, negative, net, count, positiveCount, negativeCount |
-| `members/{uid}` | só no Console | `name`: `"Meln"` ou `"Joel"` |
+| `invites/{email}` | só no Console | `name`: `"Meln"` ou `"Joel"` |
+| `members/{uid}` | a própria conta, no 1.º login, a partir do convite | `name`, `email` |
 | `config/app` | só no Console | `subjectName`, `subjectShortName` |
 
 - Cada registo grava o acontecimento **e** soma ao dia numa única escrita atómica. As regras (`firestore.rules`) confirmam que o dia mudou exatamente o valor do acontecimento, que a data é a de hoje em Lisboa pela hora do servidor, e que o autor é quem está logado.
 - Nada pode ser editado nem apagado. Correções auditáveis chegam com a página Histórico.
 - À meia-noite (Europe/Lisbon) a app passa para o dia novo, a zero. Os dias anteriores ficam em `days/*`.
-- Não há emails nem o nome da pessoa de referência no código: o repositório pode ser público.
+- Não há emails nem o nome da pessoa de referência no código (ficam no Firestore): o repositório pode ser público.
 
 ## Configuração (uma vez)
 
@@ -39,11 +40,10 @@ npm run deploy:rules        # regras + índice do Firestore
 4. **Actions → Deploy (GitHub Pages) → Run workflow** (ou qualquer push em `main`).
    O site fica em `https://SEU-USUARIO.github.io/karma/`.
 
-### 4. Dar acesso aos dois
-1. Cada um abre o site e entra com Google. Aparece **"Sem acesso"** com o UID (botão de copiar).
-2. No Console → Firestore → **Iniciar coleção** `members` → ID do documento = UID → campo `name` (string) = `Meln` ou `Joel`.
-3. Coleção `config` → documento `app` → campos `subjectName` (nome completo) e `subjectShortName` (nome curto).
-4. Recarregar a página.
+### 4. Dar acesso
+1. No Console → Firestore → coleção `invites` → ID do documento = email Google em minúsculas → campo `name` (string) = `Meln` ou `Joel`.
+2. Coleção `config` → documento `app` → campos `subjectName` (nome completo) e `subjectShortName` (nome curto).
+3. A pessoa entra no site com essa conta Google: o convite vira `members/{uid}` automaticamente.
 
 ## Desenvolvimento
 ```bash

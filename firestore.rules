@@ -2,7 +2,8 @@ rules_version = '2';
 
 // Karma — regras de segurança (plano Spark, sem Cloud Functions).
 //
-// Quem entra: só quem tiver um documento em members/{uid} (criado à mão no Console).
+// Quem entra: só quem tiver um documento em members/{uid}, criado a partir de um
+// convite em invites/{email} (este, sim, criado à mão no Console).
 // O que se escreve: cada acontecimento é gravado numa única escrita atómica junto com
 // o agregado do dia (days/{AAAA-MM-DD}); estas regras conferem que a conta bate certo.
 // Nada pode ser alterado nem apagado depois.
@@ -119,11 +120,32 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // ── Membros e configuração: editados só no Console ──────
+    // ── Membros, convites e configuração ─────────────────────
+
+    // Convites por email (criados no Console): invites/{email} com { name: 'Meln' | 'Joel' }.
+    // No primeiro login, a própria conta convidada cria o seu members/{uid}.
+    function myEmail() {
+      return request.auth.token.email.lower();
+    }
+
+    match /invites/{email} {
+      allow read: if request.auth != null
+        && request.auth.token.email_verified == true
+        && myEmail() == email;
+      allow write: if false;
+    }
 
     match /members/{uid} {
       allow read: if request.auth != null && request.auth.uid == uid;
-      allow write: if false;
+      allow create: if request.auth != null
+        && request.auth.uid == uid
+        && request.auth.token.email_verified == true
+        && request.resource.data.keys().hasOnly(['name', 'email'])
+        && request.resource.data.keys().hasAll(['name', 'email'])
+        && request.resource.data.email == myEmail()
+        && request.resource.data.name in ['Meln', 'Joel']
+        && request.resource.data.name == get(/databases/$(database)/documents/invites/$(myEmail())).data.name;
+      allow update, delete: if false;
     }
 
     match /config/{docId} {

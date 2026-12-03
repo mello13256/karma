@@ -7,7 +7,7 @@ import {
   signOut as firebaseSignOut,
   type User,
 } from 'firebase/auth'
-import { doc, getDoc } from 'firebase/firestore'
+import { doc, getDoc, setDoc } from 'firebase/firestore'
 import { createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { isMemberName, type MemberName } from '@shared/karma'
 import type { Subject } from '@/domain/types'
@@ -57,12 +57,33 @@ function parseSubject(data: Record<string, unknown> | undefined): Subject | null
   return { fullName, shortName }
 }
 
+/** Procura invites/{email}; se existir, cria members/{uid}. Devolve o nome ou null. */
+async function acceptInvite(user: User, memberRef: ReturnType<typeof doc>): Promise<string | null> {
+  const email = user.email?.toLowerCase()
+  if (!email || !user.emailVerified) return null
+  try {
+    const invite = await getDoc(doc(db, 'invites', email))
+    const name = invite.data()?.name
+    if (!invite.exists() || !isMemberName(name)) return null
+    await setDoc(memberRef, { name, email })
+    return name
+  } catch {
+    return null
+  }
+}
+
 /** Confirma o acesso pelo documento members/{uid} e carrega a configuração partilhada. */
 async function resolveMember(user: User): Promise<AuthState> {
   try {
-    const memberSnap = await getDoc(doc(db, 'members', user.uid))
-    const name = memberSnap.data()?.name
-    if (!memberSnap.exists() || !isMemberName(name)) return { status: 'denied', user }
+    const memberRef = doc(db, 'members', user.uid)
+    const memberSnap = await getDoc(memberRef)
+    let name: unknown = memberSnap.data()?.name
+
+    // Primeiro login de uma conta convidada: aceita o convite e cria o próprio membro.
+    if (!memberSnap.exists()) {
+      name = await acceptInvite(user, memberRef)
+    }
+    if (!isMemberName(name)) return { status: 'denied', user }
 
     const configSnap = await getDoc(doc(db, 'config', 'app')).catch(() => null)
     return { status: 'ready', user, member: name, subject: parseSubject(configSnap?.data()) }

@@ -85,11 +85,11 @@ export function AccessDenied({ email, uid }: { email: string | null; uid: string
       <ShieldAlert className="mx-auto size-8 text-negative" />
       <h1 className="mt-4 text-lg font-semibold tracking-tight text-zinc-50">Sem acesso</h1>
       <p className="mt-2 text-sm text-zinc-500">
-        A conta <span className="text-zinc-300">{email}</span> ainda não foi autorizada.
+        A conta <span className="text-zinc-300">{email}</span> não tem convite para este registo.
       </p>
 
       <div className="mt-6 rounded-xl border border-line bg-black/30 p-3 text-left">
-        <p className="text-[11px] text-zinc-500">O teu UID (para adicionar em members/)</p>
+        <p className="text-[11px] text-zinc-500">O teu UID (para o administrador)</p>
         <div className="mt-1.5 flex items-center gap-2">
           <code className="min-w-0 flex-1 truncate font-mono text-xs text-zinc-200 select-all">{uid}</code>
           <button
