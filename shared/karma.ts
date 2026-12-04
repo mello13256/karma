@@ -56,6 +56,17 @@ export function isMemberName(value: unknown): value is MemberName {
   return typeof value === 'string' && (MEMBER_NAMES as readonly string[]).includes(value)
 }
 
+/** A pessoa de referência entra só para ver: não regista nem corrige. */
+export const VIEWER_NAME = 'Leonardo' as const
+export type AccountName = MemberName | typeof VIEWER_NAME
+export type Role = 'writer' | 'viewer'
+
+export function roleOf(name: unknown): Role | null {
+  if (isMemberName(name)) return 'writer'
+  if (name === VIEWER_NAME) return 'viewer'
+  return null
+}
+
 /** Quanto um acontecimento soma ao agregado do dia (o que firestore.rules confere). */
 export interface DayDelta {
   positive: number

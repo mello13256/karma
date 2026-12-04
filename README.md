@@ -9,7 +9,7 @@ Dados e login no **Firebase (plano Spark, sem cartão)**; site publicado no **Gi
 |---|---|---|
 | `events/{id}` | app (só criar) | kind, score (±1–10), category, description, author, createdAt (hora do servidor), dayKey |
 | `days/{AAAA-MM-DD}` | app, na mesma escrita do evento | positive, negative, net, count, positiveCount, negativeCount |
-| `invites/{email}` | só no Console | `name`: `"Meln"` ou `"Joel"` |
+| `invites/{email}` | só no Console | `name`: `"Meln"`, `"Joel"` (registam) ou `"Leonardo"` (só leitura) |
 | `corrections/{id}` | app (só criar), junto com o evento e o dia | eventId, action (`rescore`/`void`), previousScore, newScore, reason, autor |
 | `members/{uid}` | a própria conta, no 1.º login, a partir do convite | `name`, `email` |
 | `config/app` | só no Console | `subjectName`, `subjectShortName` |
@@ -41,6 +41,9 @@ npm run deploy:rules        # regras + índice do Firestore
 4. **Actions → Deploy (GitHub Pages) → Run workflow** (ou qualquer push em `main`).
    O site fica em `https://SEU-USUARIO.github.io/karma/`.
 
+### Vista do Leonardo (só leitura)
+Quem entra com o nome `Leonardo` vê uma área própria: Resumo, Acertos, Críticas, Gráficos e Calendário. As regras impedem-no de registar ou corrigir. Meln e Joel abrem a mesma vista em `/leonardo` (atalho "Ver como Leonardo").
+
 ### 4. Dar acesso
 1. No Console → Firestore → coleção `invites` → ID do documento = email Google em minúsculas → campo `name` (string) = `Meln` ou `Joel`.
 2. Coleção `config` → documento `app` → campos `subjectName` (nome completo) e `subjectShortName` (nome curto).
@@ -61,7 +64,7 @@ src/app/             App, rotas, shell (sidebar / navegação inferior)
 src/components/      Fundo ambiente, logótipo, UI reutilizável, gráficos (SVG próprio)
 src/data/            Acesso ao Firestore
 src/domain/          Tipos, categorias, schemas, resumos
-src/features/        auth, today, days, dashboard, calendar, stats, history, negative
+src/features/        auth, today, days, dashboard, calendar, stats, history, negative, viewer
 tests/               Testes (node --test)
 .github/workflows/   Build e deploy no GitHub Pages
 firestore.rules      Segurança e validação dos totais

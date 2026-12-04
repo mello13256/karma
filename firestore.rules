@@ -26,6 +26,11 @@ service cloud.firestore {
       return get(memberPath(request.auth.uid)).data.name;
     }
 
+    // Só Meln e Joel registam e corrigem. O Leonardo (leitor) só vê.
+    function isWriter() {
+      return isMember() && myName() in ['Meln', 'Joel'];
+    }
+
     function isAuthoredNow(d) {
       return d.authorId == request.auth.uid
         && d.authorName == myName()
@@ -111,8 +116,8 @@ service cloud.firestore {
 
     match /events/{eventId} {
       allow read: if isMember();
-      allow create: if isMember() && validEvent(eventId, request.resource.data);
-      allow update: if isMember() && validEventCorrection(eventId, resource.data, request.resource.data);
+      allow create: if isWriter() && validEvent(eventId, request.resource.data);
+      allow update: if isWriter() && validEventCorrection(eventId, resource.data, request.resource.data);
       allow delete: if false;
     }
 
@@ -179,8 +184,8 @@ service cloud.firestore {
 
     match /days/{dayKey} {
       allow read: if isMember();
-      allow create: if isMember() && validDayWrite(dayKey, emptyDay(), request.resource.data);
-      allow update: if isMember()
+      allow create: if isWriter() && validDayWrite(dayKey, emptyDay(), request.resource.data);
+      allow update: if isWriter()
         && (validDayWrite(dayKey, resource.data, request.resource.data)
           || validDayCorrection(dayKey, resource.data, request.resource.data));
       allow delete: if false;
@@ -188,7 +193,8 @@ service cloud.firestore {
 
     // ── Membros, convites e configuração ─────────────────────
 
-    // Convites por email (criados no Console): invites/{email} com { name: 'Meln' | 'Joel' }.
+    // Convites por email (criados no Console): invites/{email} com { name: 'Meln' | 'Joel' | 'Leonardo' }.
+    // 'Leonardo' entra como leitor: vê tudo, não escreve nada.
     // No primeiro login, a própria conta convidada cria o seu members/{uid}.
     function myEmail() {
       return request.auth.token.email.lower();
@@ -209,7 +215,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['name', 'email'])
         && request.resource.data.keys().hasAll(['name', 'email'])
         && request.resource.data.email == myEmail()
-        && request.resource.data.name in ['Meln', 'Joel']
+        && request.resource.data.name in ['Meln', 'Joel', 'Leonardo']
         && request.resource.data.name == get(/databases/$(database)/documents/invites/$(myEmail())).data.name;
       allow update, delete: if false;
     }
@@ -247,7 +253,7 @@ service cloud.firestore {
 
     match /corrections/{correctionId} {
       allow read: if isMember();
-      allow create: if isMember() && validCorrection(correctionId, request.resource.data);
+      allow create: if isWriter() && validCorrection(correctionId, request.resource.data);
       allow update, delete: if false;
     }
   }

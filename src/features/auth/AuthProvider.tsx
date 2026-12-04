@@ -9,7 +9,7 @@ import {
 } from 'firebase/auth'
 import { doc, getDoc, setDoc } from 'firebase/firestore'
 import { createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { isMemberName, type MemberName } from '@shared/karma'
+import { isMemberName, roleOf, type AccountName, type MemberName, type Role } from '@shared/karma'
 import type { Subject } from '@/domain/types'
 import { auth, db } from '@/lib/firebase'
 
@@ -20,7 +20,7 @@ export type AuthState =
   | { status: 'denied'; user: User }
   /** Não foi possível confirmar o acesso (sem rede na primeira entrada, Firestore em baixo…). */
   | { status: 'error'; user: User }
-  | { status: 'ready'; user: User; member: MemberName; subject: Subject | null }
+  | { status: 'ready'; user: User; name: AccountName; role: Role; subject: Subject | null }
 
 interface AuthContextValue {
   state: AuthState
@@ -64,7 +64,7 @@ async function acceptInvite(user: User, memberRef: ReturnType<typeof doc>): Prom
   try {
     const invite = await getDoc(doc(db, 'invites', email))
     const name = invite.data()?.name
-    if (!invite.exists() || !isMemberName(name)) return null
+    if (!invite.exists() || !roleOf(name)) return null
     await setDoc(memberRef, { name, email })
     return name
   } catch {
@@ -83,10 +83,11 @@ async function resolveMember(user: User): Promise<AuthState> {
     if (!memberSnap.exists()) {
       name = await acceptInvite(user, memberRef)
     }
-    if (!isMemberName(name)) return { status: 'denied', user }
+    const role = roleOf(name)
+    if (!role) return { status: 'denied', user }
 
     const configSnap = await getDoc(doc(db, 'config', 'app')).catch(() => null)
-    return { status: 'ready', user, member: name, subject: parseSubject(configSnap?.data()) }
+    return { status: 'ready', user, name: name as AccountName, role, subject: parseSubject(configSnap?.data()) }
   } catch {
     return { status: 'error', user }
   }
@@ -140,9 +141,16 @@ export function useAuth(): AuthContextValue {
   return ctx
 }
 
-/** Só para componentes dentro da área autenticada. */
-export function useMember(): { user: User; member: MemberName; subject: Subject | null } {
+/** Sessão ativa (qualquer papel). */
+export function useSession(): { user: User; name: AccountName; role: Role; subject: Subject | null } {
   const { state } = useAuth()
-  if (state.status !== 'ready') throw new Error('useMember sem sessão ativa')
-  return { user: state.user, member: state.member, subject: state.subject }
+  if (state.status !== 'ready') throw new Error('useSession sem sessão ativa')
+  return { user: state.user, name: state.name, role: state.role, subject: state.subject }
+}
+
+/** Só para componentes de quem regista (Meln, Joel). */
+export function useMember(): { user: User; member: MemberName; subject: Subject | null } {
+  const { user, name, subject } = useSession()
+  if (!isMemberName(name)) throw new Error('useMember fora da área de quem regista')
+  return { user, member: name, subject }
 }

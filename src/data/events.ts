@@ -71,6 +71,11 @@ export function subscribeRecentEvents(
   )
 }
 
+/** Todos os acontecimentos, do mais recente para o mais antigo (vista do Leonardo). */
+export function subscribeAllEvents(onData: (events: KarmaEvent[]) => void, onError: (error: Error) => void): () => void {
+  return onSnapshot(query(eventsCol, orderBy('createdAt', 'desc')), (snap) => onData(snap.docs.map(toEvent)), onError)
+}
+
 /** Todos os acontecimentos negativos (anulados incluídos; quem consome decide). */
 export function subscribeNegativeEvents(
   onData: (events: KarmaEvent[]) => void,
